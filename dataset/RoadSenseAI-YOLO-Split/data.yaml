@@ -1,0 +1,7 @@
+path: D:/College/RoadSense_AI/RoadSense_AI/dataset/RoadSenseAI-YOLO-Split
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 1
+names: ['pothole']

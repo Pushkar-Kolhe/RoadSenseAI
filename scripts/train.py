@@ -10,9 +10,9 @@ def main():
     from ultralytics import YOLO
 
     root = Path(__file__).resolve().parent.parent
-    data_yaml = root / "dataset" / "roboflow_pothole" / "data.yaml"
+    data_yaml = root / "dataset" / "RoadSenseAI-YOLO-Split" / "data.yaml"
     if not data_yaml.exists():
-        sys.exit("data.yaml not found. Check dataset/roboflow_pothole/")
+        sys.exit("data.yaml not found. Check dataset/RoadSenseAI-YOLO-Split/")
 
     epochs = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     model = YOLO("yolov8n.pt")   # small pretrained model, downloaded automatically (~6 MB)
