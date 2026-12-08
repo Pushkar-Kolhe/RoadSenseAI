@@ -4,7 +4,7 @@
   ],
   "functions": {
     "api/index.py": {
-      "includeFiles": "{backend/**,frontend/**,database/schema.sql}"
+      "includeFiles": "{backend/**,frontend/**,static/**,database/schema.sql}"
     }
   }
 }

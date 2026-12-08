@@ -67,10 +67,7 @@ def index():
 
 @app.get("/static/<path:name>")
 def frontend_files(name):
-    static_dir = ROOT / "static"
-    if (static_dir / name).is_file():
-        return send_from_directory(static_dir, name)
-    return send_from_directory(FRONTEND_DIR, name)
+    return send_from_directory(ROOT / "static", name)
 
 
 @app.get("/evidence/<path:name>")
