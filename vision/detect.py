@@ -38,7 +38,13 @@ def notify(msg):
 
 def process_frame(model, frame, args, last_sent, lat=None, lon=None, source="real"):
     """Detect, draw boxes, optionally send the best detection (with cooldown)."""
-    result = model.predict(frame, conf=args.conf, verbose=False)[0]
+    result = model.predict(
+        frame,
+        conf=args.conf,
+        iou=args.iou,
+        max_det=args.max_det,
+        verbose=False,
+    )[0]
     annotated = result.plot()          # image with boxes + confidence drawn
     h, w = frame.shape[:2]
     best = None
@@ -65,7 +71,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True, help="image, folder, video file, or webcam index like 0")
     ap.add_argument("--weights", default=str(ROOT / "models" / "best.pt"))
-    ap.add_argument("--conf", type=float, default=0.4)
+    ap.add_argument("--conf", type=float, default=0.65,
+                    help="minimum confidence for a displayed detection")
+    ap.add_argument("--iou", type=float, default=0.45,
+                    help="NMS overlap threshold; lower values suppress more overlapping boxes")
+    ap.add_argument("--max-det", type=int, default=10,
+                    help="maximum number of boxes per image (keeps result images readable)")
     ap.add_argument("--send", action="store_true", help="send detections to the Flask backend")
     ap.add_argument("--lat", type=float)
     ap.add_argument("--lon", type=float)
