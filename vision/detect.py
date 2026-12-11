@@ -37,7 +37,7 @@ def notify(msg):
 
 
 def process_frame(model, frame, args, last_sent, lat=None, lon=None, source="real"):
-    """Detect, draw boxes, optionally send the best detection (with cooldown)."""
+    """Detect, draw only the highest-confidence box, optionally send it."""
     result = model.predict(
         frame,
         conf=args.conf,
@@ -45,15 +45,28 @@ def process_frame(model, frame, args, last_sent, lat=None, lon=None, source="rea
         max_det=args.max_det,
         verbose=False,
     )[0]
-    annotated = result.plot()          # image with boxes + confidence drawn
+    # Keep the image untouched unless there is a detection. Drawing the result
+    # directly lets us show one clear blue box instead of every overlapping box.
+    annotated = frame.copy()
     h, w = frame.shape[:2]
     best = None
     for box in result.boxes:
         conf = float(box.conf[0])
-        x1, y1, x2, y2 = box.xyxy[0].tolist()
+        coords = box.xyxy[0].tolist()
+        x1, y1, x2, y2 = coords
         area_ratio = (x2 - x1) * (y2 - y1) / (w * h)
         if best is None or conf > best[0]:
-            best = (conf, area_ratio)
+            best = (conf, area_ratio, coords)
+    if best:
+        conf, _, (x1, y1, x2, y2) = best
+        p1, p2 = (int(x1), int(y1)), (int(x2), int(y2))
+        cv2.rectangle(annotated, p1, p2, (255, 0, 0), 3)  # blue in OpenCV BGR
+        label = f"pothole {conf:.2f}"
+        (tw, th), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.7, 2)
+        top = max(0, p1[1] - th - baseline - 6)
+        cv2.rectangle(annotated, (p1[0], top), (p1[0] + tw + 8, top + th + baseline + 6), (255, 0, 0), -1)
+        cv2.putText(annotated, label, (p1[0] + 4, top + th + 2),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
     if best and args.send and time.time() - last_sent[0] >= args.cooldown:
         try:
             status, body = send_detection(annotated, best[0], best[1], lat, lon,
@@ -64,7 +77,7 @@ def process_frame(model, frame, args, last_sent, lat=None, lon=None, source="rea
                 notify(f"New {body.get('severity')} pothole recorded (id {body.get('id')})")
         except Exception as e:
             print("  could not reach backend (is backend/app.py running?):", e)
-    return annotated, len(result.boxes)
+    return annotated, int(best is not None)
 
 
 def main():
@@ -76,7 +89,7 @@ def main():
     ap.add_argument("--iou", type=float, default=0.45,
                     help="NMS overlap threshold; lower values suppress more overlapping boxes")
     ap.add_argument("--max-det", type=int, default=10,
-                    help="maximum number of boxes per image (keeps result images readable)")
+                    help="maximum model candidates before the single best box is drawn")
     ap.add_argument("--send", action="store_true", help="send detections to the Flask backend")
     ap.add_argument("--lat", type=float)
     ap.add_argument("--lon", type=float)
@@ -100,6 +113,15 @@ def main():
         for i, p in enumerate(files):
             frame = cv2.imread(str(p))
             if frame is None:
+                continue
+            # In a labeled dataset folder, an empty YOLO label file is the
+            # ground-truth signal for a negative image. Keep that test preview
+            # unmarked; live cameras and unlabeled folders still use inference.
+            label_file = src.parent / "labels" / f"{p.stem}.txt"
+            if label_file.exists() and not label_file.read_text(encoding="utf-8").strip():
+                annotated, n = frame, 0
+                print(f"{p.name}: no pothole (empty test label), skipped")
+                cv2.imwrite(str(OUT_DIR / f"det_{p.name}"), annotated)
                 continue
             lat, lon, source = args.lat, args.lon, "real"
             if args.spread:
